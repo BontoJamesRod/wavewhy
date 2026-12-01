@@ -34,12 +34,12 @@ working out which scene caused it. WaveWhy does both steps automatically.
 
 ```mermaid
 flowchart LR
-    A[Your design<br/>+ a known-good one<br/>+ a testbench] --> B[Simulate both<br/>Icarus Verilog]
-    B --> C[Compare cycle by cycle<br/>first mismatch]
-    C --> D[Trace back through the code<br/>pyslang]
-    D --> E[Replay each suspect line<br/>on the good design's values]
-    E --> F[Ranked suspects<br/>+ reasons]
-    F -.optional.-> G[LLM explains<br/>Ollama / Claude]
+    A["Your design + a known-good one + a testbench"] --> B["Simulate both (Icarus Verilog)"]
+    B --> C["Compare cycle by cycle: first mismatch"]
+    C --> D["Trace back through the code (pyslang)"]
+    D --> E["Replay each suspect line on the good design's values"]
+    E --> F["Ranked suspects + reasons"]
+    F -. optional .-> G["LLM explains (Ollama or Claude)"]
 ```
 
 1. **Simulate** your design and the reference with the same testbench.
