@@ -88,11 +88,11 @@ def main() -> None:
         ]
         if e:
             out += [
-                f"> **What went wrong:** {e.what_went_wrong}",
+                _quote("What went wrong", e.what_went_wrong),
                 ">",
-                f"> **Why:** {e.why}",
+                _quote("Why", e.why),
                 ">",
-                f"> **Suggested fix:** {e.suggested_fix}",
+                _quote("Suggested fix", e.suggested_fix),
                 "",
             ]
         out += [RUBRIC, ""]
@@ -100,6 +100,14 @@ def main() -> None:
     dest = args.out or args.results.with_name(f"{stem}_review.md")
     dest.write_text("\n".join(out), encoding="utf-8")
     print(f"Wrote {dest}")
+
+
+def _quote(label: str, text: str) -> str:
+    """A Markdown blockquote of the model's text. Every line is quoted and an unclosed
+    ``` fence is closed, so one answer cannot swallow the rest of the sheet."""
+    if text.count("```") % 2:
+        text += "\n```"
+    return "\n".join(f"> {ln}" for ln in f"**{label}:** {text}".splitlines())
 
 
 if __name__ == "__main__":

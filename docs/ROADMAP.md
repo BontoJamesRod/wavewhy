@@ -3,8 +3,8 @@
 ## Status (2026-12-01)
 MVP weeks 1–7 are built: runner → waveform → diff → tracer → **replay** → evidence → LLM →
 report, plus the mutation benchmark with a tuning and a held-out suite. Results and lessons:
-[FINDINGS.md](FINDINGS.md). Still open from the MVP: the 5 hand-made `examples/` (owner),
-a manual explanation-quality rubric pass, and a demo GIF.
+[FINDINGS.md](FINDINGS.md). The MVP checklist is complete: 5 `examples/` (all ranked #1),
+the explanation rubric (AI-graded, see FINDINGS.md), and a demo image in the README.
 
 Known limitations found while building (candidates for the next version):
 - **Hierarchy:** the tracer follows instance ports of modules defined in the DUT file,

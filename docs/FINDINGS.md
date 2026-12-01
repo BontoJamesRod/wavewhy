@@ -142,6 +142,14 @@ are the cases the heuristics find genuinely ambiguous (traffic's same-constant b
 M2 88→97%, M7 94→100%); its losses are reset polarity (M4 100→83%, 100→60%) and priority
 bit indices (M6 73→68%).
 
+**Are the explanations any good?** 20 random tuning-suite answers from the run above,
+scored with the rubric in `docs/EVALUATION.md` (graded by an AI assistant, not a human;
+sheet: `eval/results/2026-12-01_ollama-qwen2.5-coder-7b_review.md`): correct cause 70%,
+grounded in real cycles/values 40%, educational 30%, suggested fix right 11/20. The model
+points at the right line but often invents the *why* (a reset problem, the clock edge, a
+carry bug). WaveWhy's own replay reasons are computed and more trustworthy; a better prompt
+or a larger model is the obvious next experiment.
+
 - **The LLM's localization gain disappeared once the ranking improved.** Its rescues and
   its wrong overrides now roughly cancel (−1 and −2 points). With a weak ranking it was a
   real re-ranker; with a strong one it is noise around the ranking.

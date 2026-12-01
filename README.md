@@ -5,6 +5,7 @@
 [![CI](https://github.com/BontoJamesRod/wavewhy/actions/workflows/ci.yml/badge.svg)](https://github.com/BontoJamesRod/wavewhy/actions/workflows/ci.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Icarus Verilog 12](https://img.shields.io/badge/simulator-Icarus%20Verilog%2012-orange)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![LLM optional](https://img.shields.io/badge/LLM-optional%20(Ollama%20%2F%20Claude)-lightgrey)
 
 WaveWhy compares your design with a known-good one, finds the **first clock cycle** where
@@ -72,7 +73,8 @@ built, to check it isn't overfitted.
 What this shows:
 - **WaveWhy's evidence lifts the 7B model from about 50% to about 90%**, compared with giving it the code alone.
 - **The deterministic ranking now beats the LLM at choosing the line**, so the LLM's job is the
-  explanation. The full write-up, including what didn't work, is in
+  explanation, and a small local model's explanations are hit-and-miss (right fix 11/20 in a
+  rubric review). WaveWhy's own reasons are computed, so they're the ones to trust. The full write-up, including what didn't work, is in
   [docs/FINDINGS.md](docs/FINDINGS.md).
 
 ## Try it
@@ -111,8 +113,9 @@ On Windows, a `winget install astral-sh.uv Icarus.Verilog` covers the install; s
 | Path | What it is |
 |---|---|
 | `wavewhy/` | the tool: `runner` → `waveform` → `diff` → `tracer` → `replay` → `evidence` → `llm` → `report` |
+| `examples/` | 5 small buggy designs (counter, shift register, FSM, ALU) with write-ups; all ranked #1 |
 | `eval/` | the mutation benchmark: bug injector, 13 designs, scoring, results |
-| `tests/` | 99 tests with tiny Verilog/VCD fixtures; CI runs them plus both benchmarks on every push |
+| `tests/` | 105 tests with tiny Verilog/VCD fixtures; CI runs them plus both benchmarks on every push |
 | `docs/` | [architecture](docs/ARCHITECTURE.md), [findings](docs/FINDINGS.md), [evaluation method](docs/EVALUATION.md), [roadmap](docs/ROADMAP.md), [PRD](docs/PRD.md) |
 | `.claude/skills/` | development workflow for AI coding assistants (TDD, debugging, the benchmark rule), partly from [superpowers](https://github.com/obra/superpowers) |
 
@@ -134,3 +137,4 @@ On Windows, a `winget install astral-sh.uv Icarus.Verilog` covers the install; s
 [Ollama](https://ollama.com) / Claude (optional explanations)
 
 Built as a learning project in hardware verification by a computer engineering student.
+MIT licensed; see [LICENSE](LICENSE).

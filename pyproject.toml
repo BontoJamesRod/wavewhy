@@ -3,6 +3,7 @@ name = "wavewhy"
 version = "0.1.0"
 description = "AI-assisted debugging helper for Verilog simulation failures"
 readme = "README.md"
+license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = [
   "typer>=0.12",

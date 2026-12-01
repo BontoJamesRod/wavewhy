@@ -10,7 +10,9 @@ Read `docs/ARCHITECTURE.md` before making structural changes. Scope is defined i
 ## The owner is learning
 The developer is a computer engineering student building this to learn semiconductor and hardware design.
 - **Explain before you write** anything non-trivial in `waveform.py`, `diff.py`, or `tracer.py`: describe the approach and the hardware concept, then write the code.
-- **Do not write or "fix" the hand-made examples in `examples/`.** The owner writes and debugs those by hand. You may point out issues.
+- **`examples/`** holds 5 examples the owner asked an AI assistant to write (2026-12-01); they are
+  labelled as such. Don't change their bugs or claim they are hand-made. `tests/test_examples.py`
+  requires each true bug line (from its `BUG.md`) to be ranked first.
 - Prefer small, reviewable changes over large rewrites.
 - When a Verilog or simulation concept comes up (delta cycles, X propagation, blocking vs. non-blocking), add a short explanation in your reply.
 
@@ -50,7 +52,7 @@ External tools required on PATH: `iverilog`, `vvp` (Icarus Verilog 12+). Optiona
 - `eval/designs/` (tuning) and `eval/holdout/` (held-out) hold benchmark reference designs (generated for the eval, not owner-written examples).
 - `wavewhy/models.py` holds all shared dataclasses. Change these deliberately; they are the contracts between stages.
 - `wavewhy/llm/prompts/*.md` holds prompt templates. Version them; don't inline prompts in Python.
-- `examples/` has hand-made buggy designs (owner-written).
+- `examples/` has 5 small buggy designs with `BUG.md` write-ups (AI-written at the owner's request).
 - `eval/` has the mutation benchmark and scoring. Keep it separate from product code.
 - `tests/fixtures/` has tiny `.v` and `.vcd` files for unit tests.
 
