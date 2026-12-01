@@ -12,6 +12,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from rich.console import Console
+from rich.padding import Padding
 from rich.table import Table
 
 from wavewhy.models import Diagnosis, Suspect
@@ -233,7 +234,8 @@ def print_pretty(d: Diagnosis) -> None:
             console.print(f"  {i}. [bold]{name}:{s.line}[/]  [cyan]{s.code}[/]")
             if i <= FULL_SUSPECTS:
                 for sentence in [_headline(s), *explain(s.reason, names, m.cycle)[1:]]:
-                    console.print(f"       [dim]•[/] {sentence}")
+                    # Hanging indent: a long reason wraps under its text, not at column 0.
+                    console.print(Padding(f"[dim]•[/] {sentence}", (0, 0, 0, 7)))
         if len(d.suspects) > MAX_SUSPECTS:
             more = len(d.suspects) - MAX_SUSPECTS
             console.print(f"  [dim]… {more} more lower-ranked lines (all in --format json)[/]")

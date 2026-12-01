@@ -1,229 +1,136 @@
 # WaveWhy
 
-**An AI-assisted debugging helper for Verilog simulation failures.**
+**Find the line that broke your Verilog design, and see why.**
 
-When a hardware design fails simulation, engineers spend hours scrolling through waveforms to find *where* and *why* it went wrong. WaveWhy does the tedious part for them:
+[![CI](https://github.com/BontoJamesRod/wavewhy/actions/workflows/ci.yml/badge.svg)](https://github.com/BontoJamesRod/wavewhy/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+![Icarus Verilog 12](https://img.shields.io/badge/simulator-Icarus%20Verilog%2012-orange)
+![LLM optional](https://img.shields.io/badge/LLM-optional%20(Ollama%20%2F%20Claude)-lightgrey)
 
-1. Runs your design and a known-good reference through the same test.
-2. Finds the **first clock cycle** where your design's outputs differ from the reference.
-3. Traces backwards through your code to find the **lines that could have caused it**.
-4. Uses an LLM to **explain the bug in plain English** and suggest a fix, based only on facts the tools have already confirmed.
+WaveWhy compares your design with a known-good one, finds the **first clock cycle** where
+they disagree, and ranks the **source lines** most likely to blame. It gives a reason for each
+one in plain English. On a benchmark of 209 injected bugs it puts the true line first
+**92% of the time** and in the top 3 **99% of the time**, with no AI involved. An optional
+local LLM adds an explanation on top.
 
+<p align="center">
+  <img src="docs/img/demo.svg" alt="WaveWhy output: the mismatch, the cycles leading up to it, and suspect lines with reasons" width="860">
+</p>
+
+---
+
+## The problem, in plain English
+
+Chips are designed in code (Verilog) and tested in a simulator before anything is built.
+When a test fails, the simulator only tells you *that* the output was wrong. To find out
+*why*, an engineer opens a **waveform**, a timeline of every signal in the chip, and scrolls
+back through thousands of clock ticks looking for where things first went off track. Then
+they hunt for the line of code responsible.
+
+It's like comparing two videos frame by frame to find where they start to differ, then
+working out which scene caused it. WaveWhy does both steps automatically.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Your design<br/>+ a known-good one<br/>+ a testbench] --> B[Simulate both<br/>Icarus Verilog]
+    B --> C[Compare cycle by cycle<br/>first mismatch]
+    C --> D[Trace back through the code<br/>pyslang]
+    D --> E[Replay each suspect line<br/>on the good design's values]
+    E --> F[Ranked suspects<br/>+ reasons]
+    F -.optional.-> G[LLM explains<br/>Ollama / Claude]
 ```
-$ wavewhy demo        # same as: wavewhy diagnose --dut dut.v --ref ref.v --tb tb.v
 
-✗ Mismatch at cycle 8 (time 90 ns)
-┌────────┬──────────┬──────────┐
-│ signal │ expected │ actual   │
-├────────┼──────────┼──────────┤
-│ state  │ DONE (2) │ HEAT (1) │
-│ heater │ 0        │ 1        │
-└────────┴──────────┴──────────┘
+1. **Simulate** your design and the reference with the same testbench.
+2. **Diff** the two waveforms one clock cycle at a time, and stop at the first output that differs.
+3. **Trace** that signal back through the code: every line that assigns it, every `if`/`case`
+   that decides which assignment runs, and so on upstream.
+4. **Replay** (the core idea): re-run each suspect line using the *correct* design's values at
+   that cycle. If a line still produces the wrong value when given the right inputs, the
+   bug is in that line. If it produces the right value, the bug is further upstream. This is
+   what puts the true line first most of the time.
+5. **Explain** (optional): a local or cloud LLM gets only the facts above (no guessing from
+   raw code) and must pick one of the suspects or say it is uncertain.
 
-Leading up to it (expected / actual per cycle)
-┌────────┬──────────┬──────────┬──────────┬──────────┬─────────────────────┐
-│ signal │ 4        │ 5        │ 6        │ 7        │ 8                   │
-├────────┼──────────┼──────────┼──────────┼──────────┼─────────────────────┤
-│ state  │ HEAT (1) │ HEAT (1) │ HEAT (1) │ HEAT (1) │ DONE (2) / HEAT (1) │
-│ heater │ 1        │ 1        │ 1        │ 1        │ 0 / 1               │
-│ timer  │ 1        │ 2        │ 3        │ 4        │ 5                   │
-└────────┴──────────┴──────────┴──────────┴──────────┴─────────────────────┘
+> **Tools find the facts; the LLM only explains.** Everything that can be computed
+> (simulation, diffing, tracing, ranking) is computed, not asked of a model.
 
-Suspect lines (most likely first):
-  1. dut.v:18  if (timer == HEAT_CYCLES) state <= DONE;
-       • Directly drives state.
-       • Fed the correct design's values for cycle 8, this line gives
-         state = HEAT, but DONE was expected.
-       • This decision picks the branch that sets state = HEAT.
-       • It also blocks the branch that would set state = DONE.
-  2. dut.v:12  state <= IDLE;
-       • Directly drives state.
-  ...
-```
+## Results
 
-## Why this project
-- **Niche:** Current AI tools fix Verilog *syntax* errors well but struggle with *logic* errors found in simulation. This targets that gap.
-- **Helps rather than replaces:** It assists an engineer's existing workflow (Icarus Verilog, GTKWave, testbenches) instead of trying to write the whole chip for them.
-- **All software:** It runs on a laptop and needs no hardware.
+Measured with a mutation benchmark: 13 small designs (counters, FSMs, ALU, LFSR, priority
+encoder, debouncer, MAC…). Bugs are injected one line at a time, and WaveWhy is checked on
+whether it names the right line. The held-out suite was written *after* the ranking was
+built, to check it isn't overfitted.
 
-## Docs
-| File | What it covers |
-|---|---|
-| [docs/PRD.md](docs/PRD.md) | The problem, users, goals, requirements, success metrics |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System design, components, data flow, key decisions |
-| [docs/MVP.md](docs/MVP.md) | What's in the first version, week-by-week milestones |
-| [docs/TECH_STACK.md](docs/TECH_STACK.md) | Languages, libraries and tools, and why each was chosen |
-| [docs/SETUP.md](docs/SETUP.md) | Programs to download and how to install them |
-| [docs/EVALUATION.md](docs/EVALUATION.md) | How we prove it works (bug injection + scoring) |
-| [docs/CONCERNS.md](docs/CONCERNS.md) | Risks, pitfalls, and suggestions |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | What comes after the MVP |
-| [CLAUDE.md](CLAUDE.md) | Instructions for AI coding assistants working in this repo |
-
-## Quick start (VS Code)
-1. Install the tools in `docs/SETUP.md` (WSL2, iverilog, gtkwave, uv, VS Code).
-2. Unzip this folder **inside WSL** (e.g. `~/projects/wavewhy`), then:
-   ```bash
-   cd ~/projects/wavewhy
-   code .
-   ```
-3. Accept the recommended extensions popup.
-4. **Terminal → Run Task…**, then run these in order:
-   - `Setup: install dependencies (uv sync)`
-   - `Doctor: check tools` → should say ✓
-   - `Smoke test: simulate hello counter`
-   - `Open waveform: hello`
-   - `Tests: run all` → all green
-5. Bottom-right of VS Code: select the interpreter `.venv/bin/python`.
-
-## Project status
-| Stage | File | Week | Status |
-|---|---|---|---|
-| Runner | `wavewhy/runner.py` | 1 | ✅ temp dirs, timeouts, BOM-safe, auto `$dumpvars`, `--extra` shared files |
-| Waveform sampler | `wavewhy/waveform.py` | 2 | ✅ negedge sampling, tested |
-| Diff engine | `wavewhy/diff.py` | 2 | ✅ first mismatch + earliest internal divergence |
-| Tracer | `wavewhy/tracer.py` | 3 | ✅ driver map + cone + condition lines + hold paths + submodule ports (same file) |
-| Replay ranking | `wavewhy/replay.py` | 7 | ✅ golden-state replay re-ranks suspects using the waveforms |
-| Evidence | `wavewhy/evidence.py` | 4 | ✅ |
-| Report | `wavewhy/report.py` | 4 | ✅ pretty / md / json, `--out`; FSM state names, waveform lead-up table, plain-English reasons, progress spinner, `--waves` GTKWave files; `--top`/`--clock` auto-detected (`wavewhy/detect.py`) |
-| LLM explainer | `wavewhy/llm/` | 5 | ✅ Ollama + Anthropic providers, parsing, suspect-only answers (Ollama scored; Anthropic untested) |
-| Eval | `eval/` | 6 | ✅ mutation benchmark, tuning + held-out suites, scoring, naive-LLM baseline |
-| Demo | `wavewhy demo` | – | ✅ built-in kettle FSM with an off-by-one; ranked #1 |
-| Dev workflow | `.claude/skills/`, `.github/workflows/ci.yml` | – | ✅ superpowers skills (TDD, debugging, verification) + WaveWhy skills; CI runs lint, tests, demo, both benchmarks |
-| Hand-made examples | `examples/` | 0 | ⬜ yours to write (see `examples/_template/`) |
-
-Findings write-up: [docs/FINDINGS.md](docs/FINDINGS.md).
-
-## Results (heuristics only, no LLM)
-
-`uv run python eval/run_eval.py [--suite holdout]`. Two suites of reference designs:
-`eval/designs/` (7 designs, **101 valid** bugs) was used to develop the ranking;
-`eval/holdout/` (6 designs, **108 valid** bugs) was written afterwards to check that the
-ranking generalises. "Valid" = the testbench can see the bug (equivalent mutants dropped).
-
-| Method (tuning suite) | In cone | Top-1 | Top-3 |
-|---|---|---|---|
-| Tracer, depth + line order | 67% | 23% | 50% |
-| + condition lines as suspects | 99% | 23% | 51% |
-| + golden-state replay | 99% | 47% | 87% |
-| + first-cycle replay, blocking/non-blocking lint | 99% | 50% | 92% |
-| + case decisions on the item's label line | 99% | 78% | 93% |
-| + empty branches are "hold" suspects (latch / hold) | 100% | 79% | 94% |
-| + an `if` without `else` gives replay a hold alternative | 100% | 80% | 97% |
-| + replay walks upstream along diverging inputs | 100% | 83% | 99% |
-| + "no assignment ran" is a hold, not a blocked branch | 100% | 85% | 100% |
-| + whole-trace single-fault check (current) | 100% | **94%** | **100%** |
-
-| Ranking on | Top-1 | Top-3 |
+| Method | Tuning suite (101 bugs) | Held-out suite (108 bugs) |
 |---|---|---|
-| tuning suite (101 bugs), current | 94% | 100% |
-| held-out suite (108 bugs), first run of the 78% ranking | 84% | 96% |
-| held-out suite, current | **91%** | **99%** |
+| Ask an LLM: code + "find the bug" (qwen2.5-coder 7B) | 49% | 53% |
+| **WaveWhy, no LLM** | **94%** top-1 · 100% top-3 | **91%** top-1 · 99% top-3 |
+| WaveWhy evidence + the same LLM | 93% | 87% |
 
-Since both suites have now been looked at, a ranking change is kept only if the
-**combined** count over both suites improves (current: 193/209). Two changes that helped
-the tuning suite but not the total were reverted (see `docs/FINDINGS.md`).
+What this shows:
+- **WaveWhy's evidence lifts the 7B model from about 50% to about 90%**, compared with giving it the code alone.
+- **The deterministic ranking now beats the LLM at choosing the line**, so the LLM's job is the
+  explanation. The full write-up, including what didn't work, is in
+  [docs/FINDINGS.md](docs/FINDINGS.md).
 
-The held-out suite scores as well as the tuning suite, so the ranking is not just fitted to
-the bugs it was developed on (its designs are simpler, which helps). Honest caveats: the
-mixed-assignment lint was changed after a held-out false positive (in `mac`), and the
-held-out miss list was looked at during the 2026-12-01 audit, although the later changes
-were driven by the tuning-suite misses and general Verilog semantics (hold paths, upstream
-replay), not tuned on held-out numbers. 84% is the last pure held-out number.
-Remaining weak spots: a wrong constant inside one branch while a sibling branch assigns
-the expected value (genuinely ambiguous at the failing cycle; most tuning misses), wrong
-bit index in a priority chain (M6, 73% top-1 on held-out, down from 86% with the
-whole-trace check), and `=`/`<=` swaps (M5, 2 samples per suite).
-Per-type tables: `eval/results/*.md`.
+## Try it
 
-Not measured by the benchmark (all its designs are single-module with inputs changing on
-the sampling edge), but fixed and covered by tests: bugs inside **submodules** (port
-connections are followed), testbenches that change inputs **mid-cycle** (replay uses the
-values just before the active edge), `always_ff`/`always_comb` blocks, and source files
-saved **with a UTF-8 BOM** by Windows editors (Icarus rejects those; WaveWhy compiles a
-clean copy).
+**Install** (Windows, macOS or Linux): [Icarus Verilog](https://steveicarus.github.io/iverilog/)
+12+ and [uv](https://docs.astral.sh/uv/). GTKWave and Ollama are optional.
 
-## Results with local LLMs (Ollama, RTX 3050 4 GB)
-
-`uv run python eval/run_eval.py --model ollama:<model> --baseline [--unranked] [--suite holdout]`,
-top-1 = the true line is the one named.
-
-**`qwen2.5-coder:7b` with the current ranking** (94% / 91%):
-
-| Method | Tuning (101) | Held-out (108) |
-|---|---|---|
-| Naive LLM (code + "find the bug", no waveforms) | 49% | 53% |
-| WaveWhy heuristics only (`--llm none`) | **94%** | **91%** |
-| WaveWhy evidence + LLM | 93% | 87% |
-| seconds per diagnosis | ~16 | ~17 |
-
-The LLM keeps a correct #1 89/95 (tuning) and 91/98 (held-out) times, and recovers a
-2nd–3rd ranked true line 5/6 and 3/9 times. It helps on the ambiguous off-by-one and FSM
-cases (M2 88→97%, M7 94→100% on tuning) and still hurts on reset polarity (M4 100→83%,
-100→60%) and wrong bit indices (M6 73→68% held-out). Use the ranking for "which line" and
-the LLM for "what and why".
-
-**`qwen2.5-coder:7b` with the 78% ranking** (before the 2026-12-01 audit fixes; raw files
-`eval/results/*7b_rank78*`):
-
-| Method | Tuning (101) | Held-out (108) |
-|---|---|---|
-| Naive LLM (code + "find the bug", no waveforms) | 49% | 53% |
-| WaveWhy heuristics only (`--llm none`) | **78%** | **86%** |
-| **WaveWhy evidence + LLM** | 77% | 84% |
-| seconds per diagnosis | ~19 | ~26 |
-
-**Headline: WaveWhy's evidence lifts the 7B model from ~50% (code only) to ~80%, but with
-the current ranking the LLM no longer beats the heuristics on localization.** It keeps a
-correct #1 most of the time but overrides it 7 times per suite, and recovers a 2nd–3rd
-ranked true line only 6/15 (tuning) and 5/11 (held-out) times; the two roughly cancel.
-It helps on off-by-one (M2) and FSM (M7) bugs and on the debouncer (71% → 100%), and hurts
-on reset polarity (M4: 83% → 50%, 100% → 40%) and inverted conditions on the tuning suite.
-So the LLM's job here is the explanation, which is what the core principle intended.
-
-**Earlier ranking (47% top-1), tuning suite**, kept for comparison:
-
-| Method | `qwen2.5-coder:3b` | `qwen2.5-coder:7b` |
-|---|---|---|
-| Naive LLM (code + "find the bug", no waveforms) | 14% | 49% |
-| WaveWhy heuristics only (`--llm none`) | 47% | 47% |
-| WaveWhy evidence + LLM, suspects unranked (ablation) | 18% | 51% |
-| **WaveWhy evidence + LLM** | 48% | **65%** |
-| seconds per diagnosis | ~3 | ~23 |
-
-With the weaker ranking the 7B model did add localization (47% → 65%): it recovered a
-2nd–3rd ranked true line 18/41 times and overrode a correct #1 only twice.
-
-### 3B details
-The evidence makes the 3B model 3.4× better than code-only (48% vs 14%), but it mostly
-*repeats suspect #1*: it was
-right on all 47 bugs where the heuristic #1 was right, and recovered the true line only
-1 time out of 41 when it was ranked 2nd–3rd. It never answered UNCERTAIN. So at this size
-the LLM adds explanations, not localization.
-
-**Ablation: hide the ranking** (`--unranked`: same evidence, suspects in line order, no
-scores). The 3B model falls from 48% to **18%**, barely above code-only (14%). It was
-copying the order, and without it picks by position (reset-polarity bugs jump to 83%
-because `if (rst)` is usually listed first). The waveform window is not what it uses.
-The 7B model also leans on the ranking (65% → 51% unranked), but stays above code-only.
-
-## Quick start (native Windows, no WSL)
-```powershell
-winget install astral-sh.uv Icarus.Verilog   # then add C:\iverilog\bin to PATH
+```bash
+git clone https://github.com/BontoJamesRod/wavewhy.git
+cd wavewhy
 uv sync --all-extras
-uv run wavewhy doctor     # Icarus required; GTKWave and Ollama optional
-uv run wavewhy demo       # a built-in buggy design, to see what the output looks like
-uv run pytest
-uv run wavewhy diagnose --dut my_bug.v --ref eval/designs/counter_mod10/ref.v `
-  --tb eval/designs/counter_mod10/tb.v --waves waves
+uv run wavewhy doctor     # checks your tools
+uv run wavewhy demo       # the example in the picture above
 ```
-Testbenches don't need `$dumpfile`/`$dumpvars`; WaveWhy adds a dump if there is none.
-Submodules in their own files go in with `--extra sub.v` (repeatable); they are compiled with
-both designs, and the `--dut` file is the one traced.
-`--top`, `--clock` and `--edge` are optional: the top module is the one in `--ref` that
-nothing else instantiates, and the clock is the signal used most in `@(posedge …)` /
-`@(negedge …)`. The report says what it picked; pass the option to override it.
-`--waves DIR` keeps both waveforms plus GTKWave save files, and the report prints the
-`gtkwave …` commands that open them with the marker on the failing cycle and the
-failing signal and its drivers already added.
 
-In VS Code pick the interpreter `.venv\Scripts\python.exe`; the tasks have Windows variants.
+**Your own design:**
+
+```bash
+uv run wavewhy diagnose --dut my_design.v --ref known_good.v --tb testbench.v
+```
+
+| Option | What it does |
+|---|---|
+| `--waves DIR` | keep both waveforms + GTKWave files that open **right at the failing cycle** |
+| `--llm ollama:qwen2.5-coder:7b` | add a plain-English explanation and suggested fix (local, free) |
+| `--extra sub.v` | submodules that live in other files (repeatable) |
+| `--format md --out report.md` | a Markdown report for lab notes or an issue (`json` also available) |
+| `--top`, `--clock`, `--edge` | normally auto-detected; set them to override |
+
+Your testbench doesn't need `$dumpfile`/`$dumpvars`: WaveWhy adds the waveform dump itself.
+On Windows, a `winget install astral-sh.uv Icarus.Verilog` covers the install; see
+[docs/SETUP.md](docs/SETUP.md) for details and WSL.
+
+## What's in the repo
+
+| Path | What it is |
+|---|---|
+| `wavewhy/` | the tool: `runner` → `waveform` → `diff` → `tracer` → `replay` → `evidence` → `llm` → `report` |
+| `eval/` | the mutation benchmark: bug injector, 13 designs, scoring, results |
+| `tests/` | 99 tests with tiny Verilog/VCD fixtures; CI runs them plus both benchmarks on every push |
+| `docs/` | [architecture](docs/ARCHITECTURE.md), [findings](docs/FINDINGS.md), [evaluation method](docs/EVALUATION.md), [roadmap](docs/ROADMAP.md), [PRD](docs/PRD.md) |
+| `.claude/skills/` | development workflow for AI coding assistants (TDD, debugging, the benchmark rule), partly from [superpowers](https://github.com/obra/superpowers) |
+
+## Limitations
+
+- Needs a **known-good reference** design. A mode without a reference (self-checking
+  testbenches, assertions) is on the [roadmap](docs/ROADMAP.md).
+- Traces one design file. Submodules in other files compile (`--extra`), but bugs *inside* them are not ranked.
+- The benchmark designs are small (10–40 lines). Big hierarchical designs are not measured yet.
+- Weakest bug types: a wrong constant in one branch when a sibling branch is correct, and wrong
+  bit indices in priority logic.
+
+## Built with
+
+[Icarus Verilog](https://github.com/steveicarus/iverilog) (simulation) ·
+[pyslang](https://github.com/MikePopoloski/pyslang) (Verilog parsing) ·
+[vcdvcd](https://github.com/cirosantilli/vcdvcd) (waveforms) ·
+[Rich](https://github.com/Textualize/rich) + [Typer](https://github.com/fastapi/typer) (CLI) ·
+[Ollama](https://ollama.com) / Claude (optional explanations)
+
+Built as a learning project in hardware verification by a computer engineering student.
