@@ -1,0 +1,29 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug: wavewhy diagnose (edit args)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "wavewhy.cli",
+      "args": [
+        "diagnose",
+        "--dut", "examples/counter_reset_polarity/dut.v",
+        "--ref", "examples/counter_reset_polarity/ref.v",
+        "--tb", "examples/counter_reset_polarity/tb.v",
+        "--top", "counter",
+        "--outputs", "count"
+      ],
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Debug: current test file",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["${file}", "-v"],
+      "console": "integratedTerminal"
+    }
+  ]
+}

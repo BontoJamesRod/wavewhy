@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.wavewhy_cache/
+*.vcd
+*.fst
+sim
+*.vvp
+.env
+eval/results/*.json
+!eval/results/.gitkeep
+
+# wavewhy --waves output, demo waves, eval/misses.py rebuilds
+waves/
+demo_waves/
+tmp_mutant/
+*.gtkw
+!tests/fixtures/*.vcd

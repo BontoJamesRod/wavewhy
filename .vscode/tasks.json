@@ -1,0 +1,76 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Setup: install dependencies (uv sync)",
+      "type": "shell",
+      "command": "uv sync --all-extras",
+      "problemMatcher": []
+    },
+    {
+      "label": "Doctor: check tools",
+      "type": "shell",
+      "command": "uv run wavewhy doctor",
+      "problemMatcher": []
+    },
+    {
+      "label": "Smoke test: simulate hello counter",
+      "type": "shell",
+      "command": "iverilog -g2012 -o sim tb.v counter.v && vvp sim && echo 'OK -> open hello/wave.vcd in GTKWave/Surfer'",
+      "windows": {
+        "command": "iverilog -g2012 -o sim tb.v counter.v; if ($?) { vvp sim; if ($?) { echo 'OK -> open hello/wave.vcd in GTKWave/Surfer' } }"
+      },
+      "options": { "cwd": "${workspaceFolder}/hello" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Open waveform: hello",
+      "type": "shell",
+      "command": "gtkwave wave.vcd || surfer wave.vcd",
+      "windows": { "command": "gtkwave wave.vcd" },
+      "options": { "cwd": "${workspaceFolder}/hello" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Demo: diagnose the built-in buggy design",
+      "type": "shell",
+      "command": "uv run wavewhy demo --waves demo_waves",
+      "problemMatcher": []
+    },
+    {
+      "label": "Diagnose: current file vs ref.v/tb.v in its folder",
+      "type": "shell",
+      "command": "uv run wavewhy diagnose --dut \"${file}\" --ref \"${fileDirname}/ref.v\" --tb \"${fileDirname}/tb.v\" --waves \"${fileDirname}/waves\"",
+      "problemMatcher": []
+    },
+    {
+      "label": "Eval: list ranking misses (latest heuristics run)",
+      "type": "shell",
+      "command": "uv run python eval/misses.py eval/results/$(ls eval/results | grep '_none.json' | sort | tail -1)",
+      "windows": {
+        "command": "uv run python eval/misses.py (Get-ChildItem eval/results/*_none.json | Sort-Object Name | Select-Object -Last 1).FullName"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Tests: run all",
+      "type": "shell",
+      "command": "uv run pytest -v",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Eval: heuristics only (no LLM)",
+      "type": "shell",
+      "command": "uv run python eval/run_eval.py",
+      "problemMatcher": []
+    },
+    {
+      "label": "Lint + format",
+      "type": "shell",
+      "command": "uv run ruff check . --fix && uv run ruff format .",
+      "windows": { "command": "uv run ruff check . --fix; uv run ruff format ." },
+      "problemMatcher": []
+    }
+  ]
+}
